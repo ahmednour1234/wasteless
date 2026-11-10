@@ -21,5 +21,8 @@ class DatabaseSeeder extends Seeder
         $this->call(SuperAdminSeeder::class);
 
         $this->call(PromoCodeSeeder::class);
+
+        // Bundle بسعر 0.5$ لاختبار الدفع.
+        $this->call(HalfDollarBundleSeeder::class);
     }
 }
