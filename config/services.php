@@ -36,6 +36,12 @@ return [
         'secret' => env('WHISH_SECRET'),
         'website_url' => env('WHISH_WEBSITE_URL'),
         'env' => env('WHISH_ENV', 'sandbox'),
+        'base_url' => [
+            'sandbox' => env('WHISH_SANDBOX_BASE_URL', 'https://api.sandbox.whish.money/itel-service/api/'),
+            'production' => env('WHISH_PRODUCTION_BASE_URL', 'https://api.whish.money/itel-service/api/'),
+        ],
+        'connect_timeout' => env('WHISH_CONNECT_TIMEOUT', 10),
+        'timeout' => env('WHISH_TIMEOUT', 30),
     ],
 
     'mpgs' => [

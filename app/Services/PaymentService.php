@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Transaction;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Exception;
@@ -26,8 +27,7 @@ class PaymentService
         ];
 
         try {
-            $response = Http::withHeaders($this->getHeaders())
-                ->post($url, $payload);
+            $response = $this->whishClient()->post($url, $payload);
 
             $responseData = $response->json();
 
@@ -58,6 +58,17 @@ class PaymentService
                 'message' => $responseData['dialog']['message'] ?? 'Payment initiation failed',
                 'code' => $responseData['code'] ?? null,
             ];
+        } catch (ConnectionException $e) {
+            Log::error('Whish Payment API Unreachable', [
+                'transaction_id' => $transaction->id,
+                'url' => $url,
+                'error' => $e->getMessage(),
+            ]);
+
+            return [
+                'success' => false,
+                'message' => 'Payment service is temporarily unavailable. Please try again later.',
+            ];
         } catch (Exception $e) {
             Log::error('Whish Payment API Exception', [
                 'transaction_id' => $transaction->id,
@@ -66,7 +77,7 @@ class PaymentService
 
             return [
                 'success' => false,
-                'message' => 'Payment service error: ' . $e->getMessage(),
+                'message' => 'Payment service error. Please try again later.',
             ];
         }
     }
@@ -82,8 +93,7 @@ class PaymentService
         ];
 
         try {
-            $response = Http::withHeaders($this->getHeaders())
-                ->post($url, $payload);
+            $response = $this->whishClient()->post($url, $payload);
 
             $responseData = $response->json();
 
@@ -115,6 +125,17 @@ class PaymentService
                 'message' => $responseData['dialog']['message'] ?? 'Status check failed',
                 'code' => $responseData['code'] ?? null,
             ];
+        } catch (ConnectionException $e) {
+            Log::error('Whish Payment Status Check Unreachable', [
+                'transaction_id' => $transaction->id,
+                'url' => $url,
+                'error' => $e->getMessage(),
+            ]);
+
+            return [
+                'success' => false,
+                'message' => 'Payment service is temporarily unavailable. Please try again later.',
+            ];
         } catch (Exception $e) {
             Log::error('Whish Payment Status Check Exception', [
                 'transaction_id' => $transaction->id,
@@ -123,7 +144,7 @@ class PaymentService
 
             return [
                 'success' => false,
-                'message' => 'Status check error: ' . $e->getMessage(),
+                'message' => 'Status check error. Please try again later.',
             ];
         }
     }
@@ -263,13 +284,19 @@ class PaymentService
 
     private function getBaseUrl(): string
     {
-        $env = config('services.whish.env', 'sandbox');
-        
-        if ($env === 'production') {
-            return 'https://api.whish.money/itel-service/api/';
-        }
-        
-        return 'https://api.sandbox.whish.money/itel-service/api/';
+        $env = config('services.whish.env', 'sandbox') === 'production' ? 'production' : 'sandbox';
+
+        $url = config("services.whish.base_url.{$env}");
+
+        return rtrim($url, '/') . '/';
+    }
+
+    private function whishClient(): \Illuminate\Http\Client\PendingRequest
+    {
+        return Http::withHeaders($this->getHeaders())
+            ->acceptJson()
+            ->connectTimeout((int) config('services.whish.connect_timeout', 10))
+            ->timeout((int) config('services.whish.timeout', 30));
     }
 
     private function getHeaders(): array
