@@ -60,7 +60,7 @@ class CategoryBundlesUntilNov30Seeder extends Seeder
                 $size = $sizes[$i % count($sizes)];
 
                 Bundle::updateOrCreate(
-                    ['name' => self::TAG . " {$label} Surprise Bag – {$size}"],
+                    ['name' => self::TAG . " #{$category->id} {$label} Surprise Bag – {$size}"],
                     [
                         'company_id'           => $branch->company_id,
                         'branch_id'            => $branch->id,

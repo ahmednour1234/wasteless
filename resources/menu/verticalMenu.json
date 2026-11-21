@@ -103,6 +103,18 @@
       ]
     },
     {
+      "name": "Reports",
+      "icon": "menu-icon tf-icons ti ti-report-analytics",
+      "slug": "reports",
+      "submenu": [
+        {
+          "url": "/reports/commissions",
+          "name": "Companies Commission",
+          "slug": "reports.commissions"
+        }
+      ]
+    },
+    {
       "name": "Loyalty Program",
       "icon": "menu-icon tf-icons ti ti-star",
       "slug": "loyalty",

@@ -16,6 +16,7 @@ use App\Http\Controllers\dashboard\CustomerController;
 use App\Http\Controllers\dashboard\TransactionController;
 use App\Http\Controllers\dashboard\LoyaltyController;
 use App\Http\Controllers\dashboard\PromoCodeController;
+use App\Http\Controllers\dashboard\CommissionReportController;
 
 Route::middleware('auth')
   ->get('/', [Analytics::class, 'index'])
@@ -45,6 +46,8 @@ Route::middleware('auth')
 Route::middleware('auth')->group(function () {
      Route::get('/orders', [\App\Http\Controllers\dashboard\OrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{orderId}', [\App\Http\Controllers\dashboard\OrderController::class, 'show'])->name('orders.show');
+  Route::get('/reports/commissions', [CommissionReportController::class, 'index'])->name('reports.commissions');
+  Route::get('/reports/commissions/export', [CommissionReportController::class, 'export'])->name('reports.commissions.export');
   Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');
   Route::get('/transactions/{id}', [TransactionController::class, 'show'])->name('transactions.show');
   Route::post('/transactions/{id}/process', [TransactionController::class, 'processTransaction'])->name('transactions.process');
