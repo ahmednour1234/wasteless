@@ -16,20 +16,37 @@
     <h5 class="card-header">@lang('Update Application Data')</h5>
    <form class="card-body" method="POST" action="{{ route('dashboard-setting-store') }}" enctype="multipart/form-data">
   @csrf
+
+  @if (session('success'))
+    <div class="alert alert-success" role="alert">{{ session('success') }}</div>
+  @endif
+
+  @if ($errors->any())
+    <div class="alert alert-danger" role="alert">
+      <ul class="mb-0">
+        @foreach ($errors->all() as $error)
+          <li>{{ $error }}</li>
+        @endforeach
+      </ul>
+    </div>
+  @endif
   <div class="row g-3">
     <div class="col-md-6">
-      <label class="form-label">@lang('Application Name')</label>
+      <label class="form-label">@lang('Application Name') <span class="text-danger">*</span></label>
       <input type="text"
-             class="form-control"
+             class="form-control @error('name') is-invalid @enderror"
+             required
              name="name"
              placeholder="@lang('Application Name')"
              value="{{ old('name', $settings->name ?? '') }}" />
     </div>
 
     <div class="col-md-6">
-      <label class="form-label">@lang('Phone')</label>
-      <input type="number"
-             class="form-control"
+      <label class="form-label">@lang('Phone') <span class="text-danger">*</span></label>
+      <input type="text"
+             inputmode="tel"
+             class="form-control @error('phone') is-invalid @enderror"
+             required
              name="phone"
              placeholder="@lang('Phone')"
              value="{{ old('phone', $settings->phone ?? '') }}" />
