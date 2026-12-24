@@ -54,6 +54,10 @@ Route::prefix('companies')->group(function () {
 Route::prefix('user')->group(function () {
   Route::post('register', [AuthUserController::class, 'register']);
   Route::post('login',    [AuthUserController::class, 'login']);
+  Route::post('verify-email',        [AuthUserController::class, 'verifyEmail']);
+  Route::post('resend-verification', [AuthUserController::class, 'resendVerification']);
+  Route::post('forgot-password',     [AuthUserController::class, 'forgotPassword']);
+  Route::post('reset-password',      [AuthUserController::class, 'resetPassword']);
   Route::prefix('branches')->group(function () {
     Route::get('/', [BranchController::class, 'index']);
     Route::get('/{branch}', [BranchController::class, 'show']);
@@ -113,6 +117,12 @@ Route::prefix('user')->group(function () {
     Route::post('profile', [AuthUserController::class, 'update']);  // تحديث البيانات
     Route::get('account', [AuthUserController::class, 'account']);  // account overview screen
     Route::post('logout',  [AuthUserController::class, 'logout']);
+    Route::post('change-password', [AuthUserController::class, 'changePassword']);
+
+    Route::post('device-tokens',   [\App\Http\Controllers\API\User\NotificationController::class, 'storeDeviceToken']);
+    Route::delete('device-tokens', [\App\Http\Controllers\API\User\NotificationController::class, 'deleteDeviceToken']);
+    Route::get('notification-settings', [\App\Http\Controllers\API\User\NotificationController::class, 'getSettings']);
+    Route::put('notification-settings', [\App\Http\Controllers\API\User\NotificationController::class, 'updateSettings']);
       Route::prefix('reviews')->group(function () {
         Route::get('/{review}', [ReviewController::class, 'show']);
 });

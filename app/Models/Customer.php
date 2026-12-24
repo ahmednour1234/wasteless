@@ -23,7 +23,31 @@ class Customer extends Authenticatable
 
     protected $casts = [
         'loyalty_bonus_expires_at' => 'datetime',
+        'notification_settings'    => 'array',
     ];
+
+    public const DEFAULT_NOTIFICATION_SETTINGS = [
+        'order_updates'        => true,
+        'collection_reminders' => true,
+        'new_bundles'          => true,
+        'favourite_stores'     => true,
+    ];
+
+    public function deviceTokens()
+    {
+        return $this->hasMany(CustomerDeviceToken::class);
+    }
+
+    /** The four switches, with defaults applied. */
+    public function notificationSettings(): array
+    {
+        return array_merge(self::DEFAULT_NOTIFICATION_SETTINGS, $this->notification_settings ?? []);
+    }
+
+    public function wantsNotification(string $setting): bool
+    {
+        return (bool) ($this->notificationSettings()[$setting] ?? true);
+    }
 
     /* تشفير كلمة المرور تلقائياً */
     public function setPasswordAttribute($value): void

@@ -9,6 +9,22 @@ use Illuminate\Database\Eloquent\Model;
 class Bundle extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        // "New bundle published": created active, or switched from inactive to active.
+        static::created(function (Bundle $bundle) {
+            if ($bundle->active) {
+                \App\Jobs\SendNewBundlePush::dispatch($bundle->id)->afterCommit();
+            }
+        });
+
+        static::updated(function (Bundle $bundle) {
+            if ($bundle->wasChanged('active') && $bundle->active) {
+                \App\Jobs\SendNewBundlePush::dispatch($bundle->id)->afterCommit();
+            }
+        });
+    }
     protected $fillable = [
         'name',
         'image',

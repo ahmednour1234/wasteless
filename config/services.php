@@ -14,6 +14,12 @@ return [
     |
     */
 
+    // Firebase Cloud Messaging (project: raqmix-wasteless).
+    // FCM_CREDENTIALS = absolute path to the service-account JSON on the server.
+    'fcm' => [
+        'credentials' => env('FCM_CREDENTIALS', storage_path('app/firebase/service-account.json')),
+    ],
+
     'mailgun' => [
         'domain' => env('MAILGUN_DOMAIN'),
         'secret' => env('MAILGUN_SECRET'),

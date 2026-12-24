@@ -7,7 +7,9 @@ use App\Helpers\FileHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
+use App\Models\CustomerEmailCode;
 use App\Models\OrderDetail;
+use App\Services\EmailCodeService;
 use App\Services\LoyaltyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,13 +38,185 @@ class AuthUserController extends Controller
         }
 
         $customer = Customer::create($data);
-        $token    = $customer->createToken('user-token')->plainTextToken;
+
+        try {
+            app(EmailCodeService::class)->send($customer->email, CustomerEmailCode::TYPE_VERIFY);
+        } catch (\Throwable $e) {
+            logger()->error('Verification email error: ' . $e->getMessage());
+        }
 
         return response()->json([
-            'message'  => 'Registered successfully.',
+            'message'               => "We sent a 6-digit code to {$customer->email}.",
+            'requires_verification' => true,
+            'email'                 => $customer->email,
+        ], 201);
+    }
+
+    /* ====== تفعيل البريد الإلكتروني ====== */
+    public function verifyEmail(Request $request, EmailCodeService $codes)
+    {
+        $v = Validator::make($request->all(), [
+            'email' => 'required|email',
+            'code'  => 'required|string',
+        ]);
+
+        if ($v->fails()) return response()->json(['errors' => $v->errors()], 422);
+
+        $customer = Customer::where('email', $request->email)->first();
+
+        if (! $customer) {
+            return $this->codeError('The code is invalid or has expired. Please request a new one.');
+        }
+
+        if (! $customer->email_verified_at) {
+            if ($error = $codes->verify($customer->email, CustomerEmailCode::TYPE_VERIFY, $request->code)) {
+                return $this->codeError($error);
+            }
+
+            $customer->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        $token = $customer->createToken('user-token')->plainTextToken;
+
+        return response()->json([
+            'message'  => 'Email verified.',
             'token'    => $token,
             'customer' => new CustomerResource($customer),
-        ], 201);
+        ]);
+    }
+
+    /* ====== إعادة إرسال كود التفعيل ====== */
+    public function resendVerification(Request $request, EmailCodeService $codes)
+    {
+        $v = Validator::make($request->all(), [
+            'email' => 'required|email',
+        ]);
+
+        if ($v->fails()) return response()->json(['errors' => $v->errors()], 422);
+
+        $customer = Customer::where('email', $request->email)->first();
+
+        // Do not reveal whether the email is registered.
+        if ($customer && ! $customer->email_verified_at) {
+            if ($limit = $codes->rateLimitMessage($customer->email, CustomerEmailCode::TYPE_VERIFY)) {
+                return response()->json(['message' => $limit], 429);
+            }
+
+            try {
+                $codes->send($customer->email, CustomerEmailCode::TYPE_VERIFY);
+            } catch (\Throwable $e) {
+                logger()->error('Verification email error: ' . $e->getMessage());
+            }
+        }
+
+        return response()->json([
+            'message' => "If this email needs verification, we sent a 6-digit code.",
+        ]);
+    }
+
+    /* ====== نسيت كلمة المرور ====== */
+    public function forgotPassword(Request $request, EmailCodeService $codes)
+    {
+        $v = Validator::make($request->all(), [
+            'email' => 'required|email',
+        ]);
+
+        if ($v->fails()) return response()->json(['errors' => $v->errors()], 422);
+
+        $customer = Customer::where('email', $request->email)->first();
+
+        // Always answer 200 with the same message so this endpoint
+        // cannot be used to discover which emails are registered.
+        if ($customer) {
+            if ($limit = $codes->rateLimitMessage($customer->email, CustomerEmailCode::TYPE_RESET)) {
+                return response()->json(['message' => $limit], 429);
+            }
+
+            try {
+                $codes->send($customer->email, CustomerEmailCode::TYPE_RESET);
+            } catch (\Throwable $e) {
+                logger()->error('Password reset email error: ' . $e->getMessage());
+            }
+        }
+
+        return response()->json([
+            'message' => 'If this email has an account, we sent a 6-digit code.',
+        ]);
+    }
+
+    /* ====== إعادة تعيين كلمة المرور ====== */
+    public function resetPassword(Request $request, EmailCodeService $codes)
+    {
+        $v = Validator::make($request->all(), [
+            'email'    => 'required|email',
+            'code'     => 'required|string',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        if ($v->fails()) return response()->json(['errors' => $v->errors()], 422);
+
+        $customer = Customer::where('email', $request->email)->first();
+
+        if (! $customer) {
+            return $this->codeError('The code is invalid or has expired. Please request a new one.');
+        }
+
+        if ($error = $codes->verify($customer->email, CustomerEmailCode::TYPE_RESET, $request->code)) {
+            return $this->codeError($error);
+        }
+
+        $customer->password = $request->password; // hashed by the model mutator
+        $customer->save();
+
+        // Sign out all devices.
+        $customer->tokens()->delete();
+
+        return response()->json(['message' => 'Password updated.']);
+    }
+
+    /* ====== تغيير كلمة المرور (مسجل الدخول) ====== */
+    public function changePassword(Request $request)
+    {
+        $customer = $request->user();
+
+        $v = Validator::make($request->all(), [
+            'current_password' => 'required|string',
+            'password'         => 'required|string|min:8|confirmed',
+        ]);
+
+        if ($v->fails()) return response()->json(['errors' => $v->errors()], 422);
+
+        if (! Hash::check($request->current_password, $customer->password)) {
+            return response()->json([
+                'message' => 'The current password is incorrect.',
+                'errors'  => ['current_password' => ['The current password is incorrect.']],
+            ], 422);
+        }
+
+        if (Hash::check($request->password, $customer->password)) {
+            return response()->json([
+                'message' => 'The new password must be different from the current password.',
+                'errors'  => ['password' => ['The new password must be different from the current password.']],
+            ], 422);
+        }
+
+        $customer->password = $request->password; // hashed by the model mutator
+        $customer->save();
+
+        // Revoke the customer's other tokens; keep this one so the app stays signed in.
+        $currentTokenId = $request->user()->currentAccessToken()->id;
+        $customer->tokens()->where('id', '!=', $currentTokenId)->delete();
+
+        return response()->json(['message' => 'Password changed.']);
+    }
+
+    /* ====== 422 بالشكل الموحّد ====== */
+    private function codeError(string $message)
+    {
+        return response()->json([
+            'message' => $message,
+            'errors'  => ['code' => [$message]],
+        ], 422);
     }
 
     /* ====== تسجيل الدخول ====== */
@@ -59,6 +233,24 @@ class AuthUserController extends Controller
 
         if (! $customer || ! Hash::check($request->password, $customer->password)) {
             return response()->json(['message' => 'Invalid credentials'], 403);
+        }
+
+        if (! $customer->email_verified_at) {
+            $codes = app(EmailCodeService::class);
+
+            if (! $codes->rateLimitMessage($customer->email, CustomerEmailCode::TYPE_VERIFY)) {
+                try {
+                    $codes->send($customer->email, CustomerEmailCode::TYPE_VERIFY);
+                } catch (\Throwable $e) {
+                    logger()->error('Verification email error: ' . $e->getMessage());
+                }
+            }
+
+            return response()->json([
+                'message'               => "Please verify your email first. We sent a 6-digit code to {$customer->email}.",
+                'requires_verification' => true,
+                'email'                 => $customer->email,
+            ], 403);
         }
 
         $token = $customer->createToken('user-token')->plainTextToken;

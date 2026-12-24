@@ -12,7 +12,16 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Push-notification housekeeping: drop stale device tokens (60 days)
+        // and old send logs (30 days).
+        $schedule->call(function () {
+            \App\Models\CustomerDeviceToken::where(function ($q) {
+                $q->where('last_seen_at', '<', now()->subDays(60))
+                  ->orWhere(fn ($q2) => $q2->whereNull('last_seen_at')->where('created_at', '<', now()->subDays(60)));
+            })->delete();
+
+            \App\Models\PushNotificationLog::where('created_at', '<', now()->subDays(30))->delete();
+        })->daily()->name('push-housekeeping');
     }
 
     /**
