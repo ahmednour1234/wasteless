@@ -25,7 +25,7 @@ class AuthUserController extends Controller
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:customers,email',
             'phone'    => 'required|string|unique:customers,phone',
-            'password' => 'required|string|min:6',
+            'password' => 'required|string|min:8',
             'img'      => 'nullable|image',
         ]);
 

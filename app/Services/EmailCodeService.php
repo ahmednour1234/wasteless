@@ -52,9 +52,10 @@ class EmailCodeService
     {
         $email = mb_strtolower($email);
 
-        $code = app()->environment(['local', 'testing'])
-            ? '111111'
-            : (string) random_int(100000, 999999);
+        // Always random. A fixed code exists ONLY when EMAIL_TEST_CODE is set
+        // explicitly (phpunit sets it; never set it on a real server).
+        $code = config('services.email_codes.test_code')
+            ?: (string) random_int(100000, 999999);
 
         // A new code cancels the previous code of the same type.
         CustomerEmailCode::where('email', $email)

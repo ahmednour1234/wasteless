@@ -16,6 +16,11 @@ return [
 
     // Firebase Cloud Messaging (project: raqmix-wasteless).
     // FCM_CREDENTIALS = absolute path to the service-account JSON on the server.
+    // Fixed email code for automated tests ONLY. Never set EMAIL_TEST_CODE on a server.
+    'email_codes' => [
+        'test_code' => env('EMAIL_TEST_CODE'),
+    ],
+
     'fcm' => [
         'credentials' => env('FCM_CREDENTIALS', storage_path('app/firebase/service-account.json')),
     ],

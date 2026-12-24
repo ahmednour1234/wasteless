@@ -32,6 +32,23 @@ class CustomerAuthCodesTest extends TestCase
         ], $overrides));
     }
 
+    public function test_codes_are_random_without_the_explicit_test_env_var(): void
+    {
+        // Simulate a real server: EMAIL_TEST_CODE not set, whatever APP_ENV says.
+        config(['services.email_codes.test_code' => null]);
+
+        $this->register();
+
+        $this->postJson('/api/user/verify-email', [
+            'email' => 'qa@example.com', 'code' => '111111',
+        ])->assertStatus(422);
+    }
+
+    public function test_register_requires_password_of_8_characters(): void
+    {
+        $this->register(['password' => 'Pass123'])->assertStatus(422);
+    }
+
     public function test_register_requires_verification_and_returns_no_token(): void
     {
         $res = $this->register();
